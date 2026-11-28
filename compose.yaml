@@ -1,0 +1,30 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: huanluong
+      POSTGRES_USER: huanluong
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U huanluong"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    ports: ["127.0.0.1:5080:8080"]
+    environment:
+      ConnectionStrings__Workshop: Host=db;Database=huanluong;Username=huanluong;Password=${DB_PASSWORD}
+      Jwt__Key: ${JWT_KEY:?set JWT_KEY}
+      Admin__Password: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD}
+      Cors__Origins: ${CORS_ORIGINS:-http://localhost:5173}
+      Media__Path: /app/media
+      Media__PublicOrigin: ${MEDIA_ORIGIN:-http://localhost:5080}
+    volumes: [media:/app/media]
+volumes:
+  db:
+  media:
