@@ -1,4 +1,4 @@
-# Huân Lượng BE — nền tảng MVP
+
 .NET 8 ASP.NET Core Minimal API + EF Core PostgreSQL.
 
 ## Chạy local
