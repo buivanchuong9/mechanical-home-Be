@@ -37,7 +37,28 @@ admin.MapPut("/{module}/{id:guid}",async(string module,Guid id,JsonElement data,
 admin.MapDelete("/{module}/{id:guid}",async(string module,Guid id,WorkshopDb db)=>{Check(module);var r=await db.Records.FirstOrDefaultAsync(x=>x.Module==module&&x.Id==id);if(r is null)return Results.NotFound();db.Remove(r);await db.SaveChangesAsync();return Results.NoContent();});
 app.MapGet("/api/public/{module}",async(string module,WorkshopDb db)=>{if(module is not ("products" or "projects-public"))return Results.NotFound();var records=await db.Records.AsNoTracking().Where(r=>r.Module==module).Take(1000).ToListAsync();return Results.Ok(records.Where(RecordRules.Published).Select(RecordRules.PublicView));});
 app.MapPost("/api/public/inquiries",async(JsonElement data,WorkshopDb db)=>{RecordRules.Validate("inquiries",data);var safe=new{name=RecordRules.Text(data,"name"),phone=RecordRules.Text(data,"phone"),description=RecordRules.Text(data,"description")};db.Add(new Record{Module="inquiries",Data=JsonSerializer.Serialize(safe)});await db.SaveChangesAsync();return Results.Ok(new{accepted=true});}).RequireRateLimiting("public");
-app.MapPost("/api/media",async(HttpRequest req)=>{if(!req.HasFormContentType)return Results.BadRequest();var form=await req.ReadFormAsync();var file=form.Files.GetFile("file");if(file is null||file.Length<=0||file.Length>10_000_000)return Results.BadRequest(new{error="Ảnh tối đa 10MB"});await using var stream=file.OpenReadStream();var head=new byte[12];if(await stream.ReadAtLeastAsync(head,12,false)<12)return Results.BadRequest();var ext=head[0]==255&&head[1]==216&&head[2]==255?".jpg":head.AsSpan(0,8).SequenceEqual(new byte[]{137,80,78,71,13,10,26,10})?".png":Encoding.ASCII.GetString(head,0,4)=="RIFF"&&Encoding.ASCII.GetString(head,8,4)=="WEBP"?".webp":null;if(ext is null)return Results.BadRequest(new{error="Chỉ JPG PNG WebP"});stream.Position=0;var name=Guid.NewGuid()+ext;await using(var output=File.Create(Path.Combine(media,name))){await stream.CopyToAsync(output);}var origin=b.Configuration["Media:PublicOrigin"]??"http://localhost:5080";return Results.Ok(new{url=origin.TrimEnd('/')+"/media/"+name});}).RequireAuthorization();
+app.MapPost("/api/media",async(HttpRequest req)=>{
+    if(!req.HasFormContentType)
+        return Results.BadRequest();
+var form=await req.ReadFormAsync();
+var file=form.Files.GetFile("file");
+    if(file is null||file.Length<=0||file.Length>10_000_000)
+        return Results.BadRequest(new{error="Ảnh tối đa 10MB"});
+await using var stream=file.OpenReadStream();
+var head=new byte[12];
+    if(await stream.ReadAtLeastAsync(head,12,false)<12)
+        return Results.BadRequest();
+var ext=head[0]==255&&head[1]==216&&head[2]==255?".jpg":
+head.AsSpan(0,8).SequenceEqual(new byte[]{137,80,78,71,13,10,26,10})?".png":Encoding.ASCII.GetString(head,0,4)=="RIFF"&&Encoding.ASCII.GetString(head,8,4)=="WEBP"?".webp":null;
+    if(ext is null)
+        return Results.BadRequest(new{error="Chỉ JPG PNG WebP"});
+        stream.Position=0;
+var name=Guid.NewGuid()+ext;
+await using(var output=File.Create(Path.Combine(media,name))){await stream.CopyToAsync(output);}
+var origin=b.Configuration["Media:PublicOrigin"]??"http://localhost:5080";
+    return Results.Ok(new{url=origin.TrimEnd('/')+"/media/"+name});
+    })
+    .RequireAuthorization();
 app.MapPost("/api/tools/price",(PriceInput p)=>Calculator.Price(p)).RequireAuthorization();
 app.MapPost("/api/tools/cut",(CutInput p)=>Calculator.Cut(p)).RequireAuthorization();
 app.MapGet("/api/tools/payroll",async(string worker,DateOnly from,DateOnly to,WorkshopDb db)=>{if(from>to)throw new ArgumentException("Khoảng ngày sai");var records=await db.Records.Where(x=>x.Module=="attendance").ToListAsync();var rows=records.Select(x=>JsonSerializer.Deserialize<JsonElement>(x.Data)).Where(x=>RecordRules.Text(x,"worker").Equals(worker,StringComparison.OrdinalIgnoreCase)&&DateOnly.TryParse(RecordRules.Text(x,"date"),out var day)&&day>=from&&day<=to).ToList();return new{days=rows.Count/2m,gross=rows.Sum(x=>RecordRules.Number(x,"dailyRate")/2m)};}).RequireAuthorization();

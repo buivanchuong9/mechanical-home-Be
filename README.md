@@ -2,7 +2,16 @@
 .NET 8 ASP.NET Core Minimal API + EF Core PostgreSQL.
 
 ## Chạy local
-Copy `.env.example` thành `.env`, thay toàn bộ mật khẩu/secret bằng giá trị ngẫu nhiên (không dùng ví dụ), chạy `docker compose up --build`. API http://localhost:5080/health. FE cấu hình cùng URL.
+Tạo `.env` từ mẫu, thay các giá trị mẫu bằng secret ngẫu nhiên riêng, rồi khởi động API và PostgreSQL:
+
+```bash
+cp .env.example .env
+# Chỉnh DB_PASSWORD, JWT_KEY (ít nhất 32 ký tự) và ADMIN_PASSWORD (ít nhất 12 ký tự)
+docker compose up --build -d
+curl http://localhost:5080/health
+```
+
+Frontend mặc định gọi API tại `http://localhost:5080`. Cơ sở dữ liệu mới không có sẵn sản phẩm; để catalog hiển thị dữ liệu, đăng nhập trang quản trị bằng `ADMIN_PASSWORD` trong `.env`, thêm sản phẩm và bật `published`. FE cấu hình cùng URL.
 
 ## Kiến trúc hiện có
 `Modules/Records`: CRUD JSONB dùng chung cho 21 module; `Modules/Calculation`: tính giá diện tích, cắt First Fit Decreasing; `Infrastructure`: EF Core; `Program.cs`: composition root và routes. Đây là modular scaffold, chưa phải Clean Architecture nhiều project đầy đủ. JSONB là lựa chọn để làm khung dễ mở rộng, cần chuyển sang entity có FK, transaction và migration riêng trước production.
